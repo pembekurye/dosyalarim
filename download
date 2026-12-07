@@ -1,46 +1,47 @@
+RewriteEngine On
+
+# PHP uzantısını gizle - index'e yönlendir
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME}.php -f
+RewriteRule ^([^\.]+)$ $1.php [NC,L]
+
+# Boş istek -> index'e yönlendir
+RewriteRule ^$ index.php [L]
+
+# Trailing slash kaldır
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^(.*)/$ /$1 [L,R=301]
+
+# Dizin listelemeyi kapat
 Options -Indexes
 
-# Güvenlik başlıkları
+# Core ve functions klasörlerine direkt erişimi engelle
+RewriteRule ^core/ - [F,L]
+RewriteRule ^functions/ - [F,L]
+
+# XSS ve injection koruması
 <IfModule mod_headers.c>
     Header set X-Content-Type-Options "nosniff"
     Header set X-Frame-Options "SAMEORIGIN"
     Header set X-XSS-Protection "1; mode=block"
     Header set Referrer-Policy "strict-origin-when-cross-origin"
+    Header set Permissions-Policy "geolocation=(), microphone=(), camera=()"
     Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
-    # Sunucu bilgisini gizle
-    Header unset Server
-    Header unset X-Powered-By
 </IfModule>
 
 # SQL Injection ve XSS koruması
 <IfModule mod_rewrite.c>
-    RewriteEngine On
     RewriteCond %{QUERY_STRING} (\<|%3C).*script.*(\>|%3E) [NC,OR]
     RewriteCond %{QUERY_STRING} GLOBALS(=|\[|\%[0-9A-Z]{0,2}) [OR]
     RewriteCond %{QUERY_STRING} _REQUEST(=|\[|\%[0-9A-Z]{0,2}) [OR]
+    RewriteCond %{QUERY_STRING} (\.|%2E)(\.|%2E)(%2F|/) [NC,OR]
     RewriteCond %{QUERY_STRING} (union|select|insert|drop|update|delete|cast|create|char|convert|alter|declare|exec|script|javascript|eval|base64) [NC]
     RewriteRule ^(.*)$ - [F,L]
 </IfModule>
 
-# Hassas dosyaları koru
-<FilesMatch "\.(sql|env|log|bak|backup|sh|bash)$">
+# Hassas dosyaları gizle
+<FilesMatch "^(baglan\.php|config\.php|\.env|\.git|\.htaccess|\.htpasswd)$">
     Order allow,deny
     Deny from all
 </FilesMatch>
-
-# SQL dosyasını gizle
-<Files "mehrs.sql">
-    Order allow,deny
-    Deny from all
-</Files>
-
-# Uzantısız URL yönlendirme (.php olmadan erişim)
-<IfModule mod_rewrite.c>
-    RewriteEngine On
-    RewriteCond %{REQUEST_FILENAME} !-f
-    RewriteCond %{REQUEST_FILENAME} !-d
-    RewriteCond %{REQUEST_FILENAME}.php -f
-    RewriteRule ^([^\.]+)$ $1.php [NC,L]
-</IfModule>
-
-
